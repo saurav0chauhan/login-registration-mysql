@@ -2,7 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const mysql = require("mysql2");
 const path = require("path");
-
+const bcrypt = require("bcrypt");
 const app = express();
 
 /* ================= CORS ================= */
@@ -58,28 +58,38 @@ db.connect(err => {
 });
 
 /* ================= REGISTER ================= */
-app.post("/register", (req, res) => {
+app.post("/register", async (req, res) => {
   const { username, email, contact, password } = req.body;
 
-  const sql =
-    "INSERT INTO users (username, email, contact, password) VALUES (?, ?, ?, ?)";
+  try {
+    // hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-  db.query(sql, [username, email, contact, password], (err) => {
-    if (err) {
-      console.error("Register error:", err);
-      return res.json({
-        success: false,
-        message: err.sqlMessage
-      });
-    }
+    const sql =
+      "INSERT INTO users (username, email, contact, password) VALUES (?, ?, ?, ?)";
 
-    res.json({
-      success: true,
-      message: "User registered successfully"
-    });
-  });
+    db.query(
+      sql,
+      [username, email, contact, hashedPassword],
+      (err) => {
+        if (err) {
+          console.error("Register error:", err);
+          return res.json({
+            success: false,
+            message: err.sqlMessage
+          });
+        }
+
+        res.json({
+          success: true,
+          message: "User registered successfully"
+        });
+      }
+    );
+  } catch (error) {
+    res.status(500).json({ success: false });
+  }
 });
-
 /* ================= LOGIN (FIXED) ================= */
 app.post("/login", (req, res) => {
   const { username, password } = req.body;
